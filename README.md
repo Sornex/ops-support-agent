@@ -12,17 +12,20 @@ guardrails so it never does anything risky without confirmation.
 ## Why this exists
 
 Most "AI agent" demos are RAG chatbots with no side effects. This one actually
-*does* things — but every action-tool is logged, and anything irreversible
-(like restarting a service) requires an explicit `--confirm` before it runs.
-That guardrail pattern is the interesting part of this project.
+*does* things — but anything disruptive (like restarting a service) runs only
+after the user explicitly approves it. The check lives in code, not in the
+prompt, so the model cannot approve its own action. That guardrail pattern is
+the interesting part of this project.
+
+Service status and restarts are **simulated**: no real systems are touched.
 
 ## Features (planned / in progress)
 
 - [x] Knowledge-base lookup (FAQ-style retrieval, no vector DB needed for v1)
 - [x] Claude API integration with tool use (function calling)
 - [x] `create_ticket` tool — logs a structured support ticket to disk
-- [ ] `check_service_status` tool — read-only, safe to call anytime
-- [ ] `restart_service` tool — destructive, requires explicit confirmation
+- [x] `check_service_status` tool — read-only, safe to call anytime
+- [x] `restart_service` tool — destructive, requires explicit confirmation
 - [ ] Full audit log of every tool call the agent makes
 - [ ] CLI chat interface
 
@@ -40,10 +43,12 @@ ops-support-agent/
 │   ├── agent.py            # Core agent loop (Claude API + tool dispatch)
 │   ├── tools.py             # Tool definitions and implementations
 │   ├── tickets.py           # File-based ticket store
+│   ├── services.py          # Simulated service manager
 │   ├── knowledge_base.py    # FAQ lookup
 │   └── cli.py                # Command-line chat interface
 ├── data/
-│   └── knowledge_base.json  # Sample support FAQ
+│   ├── knowledge_base.json  # Sample support FAQ
+│   └── services.json        # Sample service states
 └── tests/
 ```
 

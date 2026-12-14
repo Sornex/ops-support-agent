@@ -1,0 +1,6 @@
+[
+  {"name": "intranet", "status": "healthy", "detail": "All checks passing."},
+  {"name": "wiki", "status": "degraded", "detail": "Slow responses, intermittent 502 errors."},
+  {"name": "file-share", "status": "healthy", "detail": "All checks passing."},
+  {"name": "print-server", "status": "down", "detail": "Process is not responding."}
+]

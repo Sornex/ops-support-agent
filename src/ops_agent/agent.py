@@ -15,7 +15,7 @@ from typing import Any
 import anthropic
 from dotenv import load_dotenv
 
-from ops_agent.tools import ToolRegistry, default_registry
+from ops_agent.tools import ConfirmCallback, ToolRegistry, default_registry
 
 DEFAULT_MODEL = "claude-opus-5"
 MAX_TOKENS = 16000
@@ -67,11 +67,11 @@ class OpsAgent:
         self.messages: list[dict[str, Any]] = []
 
     @classmethod
-    def from_env(cls) -> OpsAgent:
+    def from_env(cls, confirm: ConfirmCallback | None = None) -> OpsAgent:
         load_dotenv()
         return cls(
             client=anthropic.Anthropic(),
-            tools=default_registry(),
+            tools=default_registry(confirm=confirm),
             model=os.environ.get("OPS_AGENT_MODEL", DEFAULT_MODEL),
         )
 

@@ -13,9 +13,11 @@ from dataclasses import dataclass
 from typing import Any
 
 from ops_agent.knowledge_base import KnowledgeBase
+from ops_agent.services import ServiceManager
 from ops_agent.tickets import CATEGORIES, PRIORITIES, TicketStore
 
 ToolHandler = Callable[[dict[str, Any]], str]
+ConfirmCallback = Callable[[str, dict[str, Any]], bool]
 
 
 @dataclass(frozen=True)
@@ -24,6 +26,7 @@ class Tool:
     description: str
     input_schema: dict[str, Any]
     handler: ToolHandler
+    requires_confirmation: bool = False
 
     def to_api_schema(self) -> dict[str, Any]:
         return {
@@ -41,7 +44,8 @@ class ToolResult:
 
 
 class ToolRegistry:
-    def __init__(self, tools: Iterable[Tool]):
+    def __init__(self, tools: Iterable[Tool], confirm: ConfirmCallback | None = None):
+        self._confirm = confirm
         self._tools: dict[str, Tool] = {}
         for tool in tools:
             if tool.name in self._tools:
@@ -55,6 +59,14 @@ class ToolRegistry:
         tool = self._tools.get(name)
         if tool is None:
             return ToolResult(f"Unknown tool: {name}", is_error=True)
+        # Enforced here, outside the model's reach: no callback means no.
+        if tool.requires_confirmation and not (
+            self._confirm and self._confirm(name, tool_input) is True
+        ):
+            return ToolResult(
+                f"Tool '{name}' was not executed: the user did not approve it.",
+                is_error=True,
+            )
         try:
             return ToolResult(tool.handler(tool_input))
         except Exception as exc:  # noqa: BLE001 - the model should see any tool failure
@@ -137,11 +149,61 @@ def build_create_ticket_tool(store: TicketStore) -> Tool:
     )
 
 
+def _service_schema(services: ServiceManager) -> dict[str, Any]:
+    return {
+        "type": "object",
+        "properties": {"service": {"type": "string", "enum": services.names()}},
+        "required": ["service"],
+        "additionalProperties": False,
+    }
+
+
+def build_check_service_status_tool(services: ServiceManager) -> Tool:
+    def handler(tool_input: dict[str, Any]) -> str:
+        service = services.status(tool_input["service"])
+        return f"{service.name}: {service.status}. {service.detail}"
+
+    return Tool(
+        name="check_service_status",
+        description="Read the current status of an internal service. Changes nothing.",
+        input_schema=_service_schema(services),
+        handler=handler,
+    )
+
+
+def build_restart_service_tool(services: ServiceManager) -> Tool:
+    def handler(tool_input: dict[str, Any]) -> str:
+        service = services.restart(tool_input["service"])
+        return f"{service.name} restarted, status is now {service.status}."
+
+    return Tool(
+        name="restart_service",
+        description=(
+            "Restart an internal service, interrupting everyone who is using it. "
+            "Check its status first and only restart if it is degraded or down. "
+            "The system asks the user to approve before anything happens."
+        ),
+        input_schema=_service_schema(services),
+        handler=handler,
+        requires_confirmation=True,
+    )
+
+
 def default_registry(
-    kb: KnowledgeBase | None = None, ticket_store: TicketStore | None = None
+    kb: KnowledgeBase | None = None,
+    ticket_store: TicketStore | None = None,
+    services: ServiceManager | None = None,
+    confirm: ConfirmCallback | None = None,
 ) -> ToolRegistry:
     kb = kb or KnowledgeBase.from_file()
     ticket_store = ticket_store or TicketStore()
+    services = services or ServiceManager.from_file()
     return ToolRegistry(
-        [build_knowledge_base_tool(kb), build_create_ticket_tool(ticket_store)]
+        [
+            build_knowledge_base_tool(kb),
+            build_create_ticket_tool(ticket_store),
+            build_check_service_status_tool(services),
+            build_restart_service_tool(services),
+        ],
+        confirm=confirm,
     )
