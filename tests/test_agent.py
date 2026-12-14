@@ -207,9 +207,9 @@ def test_registry_rejects_duplicate_names():
 
 def test_default_registry_exposes_strict_knowledge_base_tool():
     schemas = default_registry().schemas()
-    assert [s["name"] for s in schemas] == ["search_knowledge_base"]
-    assert schemas[0]["strict"] is True
-    assert schemas[0]["input_schema"]["additionalProperties"] is False
+    assert [s["name"] for s in schemas] == ["search_knowledge_base", "create_ticket"]
+    assert all(s["strict"] is True for s in schemas)
+    assert all(s["input_schema"]["additionalProperties"] is False for s in schemas)
 
 
 def test_knowledge_base_tool_returns_articles_with_ids():

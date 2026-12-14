@@ -20,7 +20,7 @@ That guardrail pattern is the interesting part of this project.
 
 - [x] Knowledge-base lookup (FAQ-style retrieval, no vector DB needed for v1)
 - [x] Claude API integration with tool use (function calling)
-- [ ] `create_ticket` tool — logs a structured support ticket to disk
+- [x] `create_ticket` tool — logs a structured support ticket to disk
 - [ ] `check_service_status` tool — read-only, safe to call anytime
 - [ ] `restart_service` tool — destructive, requires explicit confirmation
 - [ ] Full audit log of every tool call the agent makes
@@ -39,6 +39,7 @@ ops-support-agent/
 ├── src/ops_agent/
 │   ├── agent.py            # Core agent loop (Claude API + tool dispatch)
 │   ├── tools.py             # Tool definitions and implementations
+│   ├── tickets.py           # File-based ticket store
 │   ├── knowledge_base.py    # FAQ lookup
 │   └── cli.py                # Command-line chat interface
 ├── data/

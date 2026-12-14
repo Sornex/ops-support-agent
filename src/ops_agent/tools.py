@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ops_agent.knowledge_base import KnowledgeBase
+from ops_agent.tickets import CATEGORIES, PRIORITIES, TicketStore
 
 ToolHandler = Callable[[dict[str, Any]], str]
 
@@ -93,6 +94,54 @@ def build_knowledge_base_tool(kb: KnowledgeBase, top_k: int = 3) -> Tool:
     )
 
 
-def default_registry(kb: KnowledgeBase | None = None) -> ToolRegistry:
+def build_create_ticket_tool(store: TicketStore) -> Tool:
+    def handler(tool_input: dict[str, Any]) -> str:
+        ticket = store.create(
+            title=tool_input["title"],
+            description=tool_input["description"],
+            category=tool_input["category"],
+            priority=tool_input["priority"],
+        )
+        return f"Created ticket {ticket.id} (priority: {ticket.priority}, status: {ticket.status})."
+
+    return Tool(
+        name="create_ticket",
+        description=(
+            "Open a support ticket for a human IT engineer. Use it when the user "
+            "asks for a ticket, or agrees to one after the knowledge base did not "
+            "solve the problem. Each call creates a new ticket, so call it once "
+            "per problem. Never put passwords or one-time codes in a ticket."
+        ),
+        input_schema={
+            "type": "object",
+            "properties": {
+                "title": {"type": "string", "description": "One-line summary of the problem."},
+                "description": {
+                    "type": "string",
+                    "description": "What happens, since when, and what was already tried.",
+                },
+                "category": {"type": "string", "enum": list(CATEGORIES)},
+                "priority": {
+                    "type": "string",
+                    "enum": list(PRIORITIES),
+                    "description": (
+                        "critical: outage for many people; high: one person fully "
+                        "blocked; medium: degraded but can work; low: request or question."
+                    ),
+                },
+            },
+            "required": ["title", "description", "category", "priority"],
+            "additionalProperties": False,
+        },
+        handler=handler,
+    )
+
+
+def default_registry(
+    kb: KnowledgeBase | None = None, ticket_store: TicketStore | None = None
+) -> ToolRegistry:
     kb = kb or KnowledgeBase.from_file()
-    return ToolRegistry([build_knowledge_base_tool(kb)])
+    ticket_store = ticket_store or TicketStore()
+    return ToolRegistry(
+        [build_knowledge_base_tool(kb), build_create_ticket_tool(ticket_store)]
+    )

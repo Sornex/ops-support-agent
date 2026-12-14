@@ -30,6 +30,8 @@ and answer from what it returns. Cite the article IDs you used, e.g. [vpn-002].
 invent procedures, hostnames or policies.
 - Only claim to have done something if a tool result confirms it. You can only \
 use the tools you have been given.
+- If the articles don't solve the problem, offer to open a ticket. Create one \
+only when the user asks for it or agrees, and tell them the ticket ID.
 - Keep answers short and practical: numbered steps for procedures, no filler.
 """
 
