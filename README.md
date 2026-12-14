@@ -26,7 +26,7 @@ Service status and restarts are **simulated**: no real systems are touched.
 - [x] `create_ticket` tool — logs a structured support ticket to disk
 - [x] `check_service_status` tool — read-only, safe to call anytime
 - [x] `restart_service` tool — destructive, requires explicit confirmation
-- [ ] Full audit log of every tool call the agent makes
+- [x] Full audit log of every tool call the agent makes (`audit.log`, JSON lines)
 - [ ] CLI chat interface
 
 ## Tech stack
@@ -44,6 +44,7 @@ ops-support-agent/
 │   ├── tools.py             # Tool definitions and implementations
 │   ├── tickets.py           # File-based ticket store
 │   ├── services.py          # Simulated service manager
+│   ├── audit.py             # Audit log of tool calls
 │   ├── knowledge_base.py    # FAQ lookup
 │   └── cli.py                # Command-line chat interface
 ├── data/

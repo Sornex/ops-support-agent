@@ -12,6 +12,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
 
+from ops_agent.audit import AuditLog
 from ops_agent.knowledge_base import KnowledgeBase
 from ops_agent.services import ServiceManager
 from ops_agent.tickets import CATEGORIES, PRIORITIES, TicketStore
@@ -44,8 +45,14 @@ class ToolResult:
 
 
 class ToolRegistry:
-    def __init__(self, tools: Iterable[Tool], confirm: ConfirmCallback | None = None):
+    def __init__(
+        self,
+        tools: Iterable[Tool],
+        confirm: ConfirmCallback | None = None,
+        audit: AuditLog | None = None,
+    ):
         self._confirm = confirm
+        self._audit = audit
         self._tools: dict[str, Tool] = {}
         for tool in tools:
             if tool.name in self._tools:
@@ -58,19 +65,35 @@ class ToolRegistry:
     def execute(self, name: str, tool_input: dict[str, Any]) -> ToolResult:
         tool = self._tools.get(name)
         if tool is None:
-            return ToolResult(f"Unknown tool: {name}", is_error=True)
-        # Enforced here, outside the model's reach: no callback means no.
-        if tool.requires_confirmation and not (
-            self._confirm and self._confirm(name, tool_input) is True
-        ):
-            return ToolResult(
-                f"Tool '{name}' was not executed: the user did not approve it.",
-                is_error=True,
-            )
+            return self._finish(name, tool_input, "error", f"Unknown tool: {name}")
+        if tool.requires_confirmation:
+            # Enforced here, outside the model's reach: no callback means no.
+            if not (self._confirm and self._confirm(name, tool_input) is True):
+                return self._finish(
+                    name,
+                    tool_input,
+                    "denied",
+                    f"Tool '{name}' was not executed: the user did not approve it.",
+                )
+            # Logged before running: if the log can't be written, nothing runs.
+            self._record(name, tool_input, "approved")
         try:
-            return ToolResult(tool.handler(tool_input))
+            content = tool.handler(tool_input)
         except Exception as exc:  # noqa: BLE001 - the model should see any tool failure
-            return ToolResult(f"Tool '{name}' failed: {exc}", is_error=True)
+            return self._finish(name, tool_input, "error", f"Tool '{name}' failed: {exc}")
+        return self._finish(name, tool_input, "success", content)
+
+    def _finish(
+        self, name: str, tool_input: dict[str, Any], outcome: str, content: str
+    ) -> ToolResult:
+        self._record(name, tool_input, outcome, content)
+        return ToolResult(content, is_error=outcome != "success")
+
+    def _record(
+        self, name: str, tool_input: dict[str, Any], outcome: str, detail: str = ""
+    ) -> None:
+        if self._audit:
+            self._audit.record(name, tool_input, outcome, detail)
 
 
 def build_knowledge_base_tool(kb: KnowledgeBase, top_k: int = 3) -> Tool:
@@ -194,6 +217,7 @@ def default_registry(
     ticket_store: TicketStore | None = None,
     services: ServiceManager | None = None,
     confirm: ConfirmCallback | None = None,
+    audit: AuditLog | None = None,
 ) -> ToolRegistry:
     kb = kb or KnowledgeBase.from_file()
     ticket_store = ticket_store or TicketStore()
@@ -206,4 +230,5 @@ def default_registry(
             build_restart_service_tool(services),
         ],
         confirm=confirm,
+        audit=audit or AuditLog(),
     )
