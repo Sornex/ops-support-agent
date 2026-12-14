@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ops-support-agent"
+version = "0.1.0"
+description = "AI support agent with guardrailed tool use, built on the Claude API"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "anthropic>=1.0",
+    "python-dotenv>=1.0.1",
+]
+
+[project.scripts]
+ops-agent = "ops_agent.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

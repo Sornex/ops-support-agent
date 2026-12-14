@@ -27,7 +27,7 @@ Service status and restarts are **simulated**: no real systems are touched.
 - [x] `check_service_status` tool — read-only, safe to call anytime
 - [x] `restart_service` tool — destructive, requires explicit confirmation
 - [x] Full audit log of every tool call the agent makes (`audit.log`, JSON lines)
-- [ ] CLI chat interface
+- [x] CLI chat interface
 
 ## Tech stack
 
@@ -58,8 +58,28 @@ ops-support-agent/
 ```bash
 python -m venv .venv
 .venv\Scripts\activate        # Windows
-pip install -r requirements.txt
+pip install -e .
 cp .env.example .env           # add your ANTHROPIC_API_KEY
+```
+
+## Usage
+
+```bash
+ops-agent
+```
+
+Things to try:
+
+- `My VPN connects but internal sites don't load` — answers from the knowledge base
+- `That didn't help, open a ticket` — creates a file in `tickets/`
+- `The wiki keeps returning 502, can you fix it?` — checks the status, then asks
+  you to approve the restart (`y` to allow, anything else to refuse)
+
+Every tool call is recorded in `audit.log`. To run the tests:
+
+```bash
+pip install pytest
+pytest
 ```
 
 ## Status
